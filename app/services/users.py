@@ -3,11 +3,12 @@ from sqlalchemy.exc import IntegrityError
 
 from core.exceptions import (
     EmailAlreadyExistsException,
+    IncorrectCredentialsException,
     UserAlreadyExistsException,
     UserHasContentException,
     UserNotFoundException,
 )
-from core.security import hash_password
+from core.security import create_access_token, hash_password, verify_password
 from repositories.users import EmailAlreadyExistsError, UserAlreadyExistsError, UserRepository
 from schemas.users import CreateUserRequest, UpdateUserRequest
 
@@ -36,6 +37,28 @@ class UserService:
             "id": user["id"],
             "username": user["username"],
             "email": user["email"],
+        }
+
+    def login(self, username: str, password: str):
+        user = self.repository.get_user_for_auth(username)
+
+        if user is None or not verify_password(
+            password,
+            user.hashed_password,
+        ):
+            raise IncorrectCredentialsException()
+
+        token = create_access_token(
+            {
+                "username": user.username,
+                "user_id": user.id,
+            }
+        )
+
+        return {
+            "success": True,
+            "access_token": token,
+            "token_type": "bearer",
         }
 
     def get_all_users(self):

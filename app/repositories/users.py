@@ -77,3 +77,8 @@ class UserRepository:
         if user is not None:
             self.db.delete(user)
             self._commit()
+
+    def get_user_for_auth(self, username: str):
+        return self.db.scalar(
+            select(User).where(User.username == username)
+        )
