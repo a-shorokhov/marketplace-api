@@ -5,8 +5,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-import models
-from api.v1 import products_router, reviews_router, users_router
+from api.v1 import orders_router, products_router, reviews_router, users_router
 from core.database import Base, engine
 from core.handlers import register_exception_handlers
 
@@ -37,3 +36,4 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 app.include_router(users_router)
 app.include_router(products_router)
 app.include_router(reviews_router)
+app.include_router(orders_router)

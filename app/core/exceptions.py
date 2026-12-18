@@ -17,6 +17,11 @@ class ErrorCode(str, Enum):
     REVIEW_NOT_FOUND = "REVIEW_NOT_FOUND"
     REVIEW_ALREADY_EXISTS = "REVIEW_ALREADY_EXISTS"
     REVIEW_ACCESS_DENIED = "REVIEW_ACCESS_DENIED"
+    ORDER_NOT_FOUND = "ORDER_NOT_FOUND"
+    ORDER_ACCESS_DENIED = "ORDER_ACCESS_DENIED"
+    DUPLICATE_ORDER_PRODUCT = "DUPLICATE_ORDER_PRODUCT"
+    INSUFFICIENT_STOCK = "INSUFFICIENT_STOCK"
+    ORDER_ALREADY_CANCELLED = "ORDER_ALREADY_CANCELLED"
 
 
 class AppException(HTTPException):
@@ -160,4 +165,56 @@ class ReviewAccessDeniedException(AppException):
             status_code=403,
             error_code=ErrorCode.REVIEW_ACCESS_DENIED,
             message="Нет доступа к чужому отзыву",
+        )
+
+
+class OrderNotFoundException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=404,
+            error_code=ErrorCode.ORDER_NOT_FOUND,
+            message="Заказ не найден",
+        )
+
+
+class OrderAccessDeniedException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=403,
+            error_code=ErrorCode.ORDER_ACCESS_DENIED,
+            message="Нет доступа к чужому заказу",
+        )
+
+
+class DuplicateOrderProductException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=400,
+            error_code=ErrorCode.DUPLICATE_ORDER_PRODUCT,
+            message="Товар указан в заказе несколько раз",
+            field="items",
+        )
+
+
+class InsufficientStockException(AppException):
+    def __init__(self, product_id: int, available: int, requested: int):
+        super().__init__(
+            status_code=409,
+            error_code=ErrorCode.INSUFFICIENT_STOCK,
+            message="Недостаточно товара на складе",
+            field="items",
+            details={
+                "product_id": product_id,
+                "available": available,
+                "requested": requested,
+            },
+        )
+
+
+class OrderAlreadyCancelledException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=400,
+            error_code=ErrorCode.ORDER_ALREADY_CANCELLED,
+            message="Отменённый заказ нельзя изменить",
         )
