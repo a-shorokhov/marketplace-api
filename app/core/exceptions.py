@@ -12,6 +12,11 @@ class ErrorCode(str, Enum):
     ACCOUNT_ACCESS_DENIED = "ACCOUNT_ACCESS_DENIED"
     USER_NOT_FOUND = "USER_NOT_FOUND"
     USER_HAS_CONTENT = "USER_HAS_CONTENT"
+    PRODUCT_NOT_FOUND = "PRODUCT_NOT_FOUND"
+    PRODUCT_IN_USE = "PRODUCT_IN_USE"
+    REVIEW_NOT_FOUND = "REVIEW_NOT_FOUND"
+    REVIEW_ALREADY_EXISTS = "REVIEW_ALREADY_EXISTS"
+    REVIEW_ACCESS_DENIED = "REVIEW_ACCESS_DENIED"
 
 
 class AppException(HTTPException):
@@ -110,4 +115,49 @@ class UserHasContentException(AppException):
             status_code=409,
             error_code=ErrorCode.USER_HAS_CONTENT,
             message="Сначала удалите заказы пользователя",
+        )
+
+
+class ProductNotFoundException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=404,
+            error_code=ErrorCode.PRODUCT_NOT_FOUND,
+            message="Товар не найден",
+        )
+
+
+class ProductInUseException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=409,
+            error_code=ErrorCode.PRODUCT_IN_USE,
+            message="Невозможно удалить товар, который присутствует в заказах",
+        )
+
+
+class ReviewNotFoundException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=404,
+            error_code=ErrorCode.REVIEW_NOT_FOUND,
+            message="Отзыв не найден",
+        )
+
+
+class ReviewAlreadyExistsException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=409,
+            error_code=ErrorCode.REVIEW_ALREADY_EXISTS,
+            message="Вы уже оставили отзыв на этот товар",
+        )
+
+
+class ReviewAccessDeniedException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=403,
+            error_code=ErrorCode.REVIEW_ACCESS_DENIED,
+            message="Нет доступа к чужому отзыву",
         )
