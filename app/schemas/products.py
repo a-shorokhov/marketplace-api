@@ -34,3 +34,11 @@ class ProductImageUrlResponse(BaseModel):
     product_id: int
     image_key: str
     download_url: str
+
+
+class ProductPriceResponse(BaseModel):
+    product_id: int
+    currency: str
+    rate: Decimal
+    price_rub: Decimal
+    converted_price: Decimal

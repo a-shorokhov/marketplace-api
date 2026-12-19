@@ -27,6 +27,8 @@ class ErrorCode(str, Enum):
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     PRODUCT_IMAGE_NOT_FOUND = "PRODUCT_IMAGE_NOT_FOUND"
     FILE_STORAGE_ERROR = "FILE_STORAGE_ERROR"
+    UNSUPPORTED_CURRENCY = "UNSUPPORTED_CURRENCY"
+    CURRENCY_SERVICE_UNAVAILABLE = "CURRENCY_SERVICE_UNAVAILABLE"
 
 
 class AppException(HTTPException):
@@ -269,5 +271,24 @@ class FileStorageException(AppException):
         super().__init__(
             status_code=503,
             error_code=ErrorCode.FILE_STORAGE_ERROR,
+            message=message,
+        )
+
+
+class UnsupportedCurrencyException(AppException):
+    def __init__(self, currency: str):
+        super().__init__(
+            status_code=400,
+            error_code=ErrorCode.UNSUPPORTED_CURRENCY,
+            message=f"Валюта {currency} не поддерживается",
+            field="currency",
+        )
+
+
+class CurrencyServiceUnavailableException(AppException):
+    def __init__(self, message: str = "Сервис курсов валют недоступен"):
+        super().__init__(
+            status_code=503,
+            error_code=ErrorCode.CURRENCY_SERVICE_UNAVAILABLE,
             message=message,
         )

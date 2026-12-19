@@ -1,13 +1,14 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from core.depends import get_current_user
 from schemas.products import (
     CreateProductRequest,
     ProductImageUrlResponse,
+    ProductPriceResponse,
     ProductResponse,
     UpdateProductRequest,
 )
-from services.products import ProductImageService, ProductService
+from services.products import ProductCurrencyService, ProductImageService, ProductService
 
 
 router = APIRouter(tags=["products"])
@@ -81,3 +82,12 @@ def delete_product_image(
     current_user: dict = Depends(get_current_user),
 ):
     return service.delete_image(product_id)
+
+
+@router.get("/products/{product_id}/price", response_model=ProductPriceResponse)
+def get_product_price(
+    product_id: int,
+    currency: str = Query(default="RUB"),
+    service: ProductCurrencyService = Depends(),
+):
+    return service.get_product_price(product_id, currency)

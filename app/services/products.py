@@ -1,18 +1,26 @@
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, UploadFile
 from sqlalchemy.exc import IntegrityError
 
+from adapters.currency.base import (
+    CurrencyRateAdapter,
+    CurrencyRateError,
+    UnsupportedCurrencyError,
+)
 from adapters.file_storage.base import FileStorageAdapter, FileStorageError, StoredFileNotFound
-from core.depends import get_file_storage
+from core.depends import get_currency_adapter, get_file_storage
 from core.exceptions import (
+    CurrencyServiceUnavailableException,
     EmptyFileException,
     FileStorageException,
     FileTooLargeException,
     ProductImageNotFoundException,
     ProductInUseException,
     ProductNotFoundException,
+    UnsupportedCurrencyException,
     UnsupportedImageTypeException,
 )
 from repositories.products import ProductRepository
@@ -157,4 +165,38 @@ class ProductImageService:
         return {
             "success": True,
             "message": "Изображение товара удалено",
+        }
+
+
+class ProductCurrencyService:
+    def __init__(
+        self,
+        repository: ProductRepository = Depends(),
+        currency_adapter: CurrencyRateAdapter = Depends(get_currency_adapter),
+    ):
+        self.repository = repository
+        self.currency_adapter = currency_adapter
+
+    def get_product_price(self, product_id: int, currency: str):
+        product = self.repository.get_product_by_id(product_id)
+        if product is None:
+            raise ProductNotFoundException()
+
+        code = currency.upper()
+        try:
+            rate = self.currency_adapter.get_rate_to_rub(code)
+        except UnsupportedCurrencyError:
+            raise UnsupportedCurrencyException(code)
+        except CurrencyRateError as error:
+            raise CurrencyServiceUnavailableException(str(error))
+
+        price_rub = Decimal(product["price"])
+        converted_price = (price_rub / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        return {
+            "product_id": product_id,
+            "currency": code,
+            "rate": rate.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP),
+            "price_rub": price_rub,
+            "converted_price": converted_price,
         }

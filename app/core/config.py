@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     S3_BUCKET: str
     S3_REGION: str = "ru-central1"
 
+    CBR_API_URL: str = "https://www.cbr-xml-daily.ru/daily_json.js"
+    CBR_TIMEOUT_SECONDS: int = Field(default=5, ge=1, le=60)
+
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parent.parent.parent / ".env",
         env_file_encoding="utf-8",

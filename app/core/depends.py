@@ -2,6 +2,7 @@ import jwt
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
+from adapters.currency.cbr import CBRCurrencyAdapter
 from adapters.file_storage.s3 import S3FileStorageAdapter
 from core.config import settings
 from core.exceptions import (
@@ -73,3 +74,15 @@ def get_file_storage():
         yield storage
     finally:
         storage.client.close()
+
+
+def get_currency_adapter():
+    adapter = CBRCurrencyAdapter(
+        api_url=settings.CBR_API_URL,
+        timeout=settings.CBR_TIMEOUT_SECONDS,
+    )
+
+    try:
+        yield adapter
+    finally:
+        adapter.close()
