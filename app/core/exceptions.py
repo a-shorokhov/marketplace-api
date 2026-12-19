@@ -22,6 +22,11 @@ class ErrorCode(str, Enum):
     DUPLICATE_ORDER_PRODUCT = "DUPLICATE_ORDER_PRODUCT"
     INSUFFICIENT_STOCK = "INSUFFICIENT_STOCK"
     ORDER_ALREADY_CANCELLED = "ORDER_ALREADY_CANCELLED"
+    UNSUPPORTED_IMAGE_TYPE = "UNSUPPORTED_IMAGE_TYPE"
+    EMPTY_FILE = "EMPTY_FILE"
+    FILE_TOO_LARGE = "FILE_TOO_LARGE"
+    PRODUCT_IMAGE_NOT_FOUND = "PRODUCT_IMAGE_NOT_FOUND"
+    FILE_STORAGE_ERROR = "FILE_STORAGE_ERROR"
 
 
 class AppException(HTTPException):
@@ -217,4 +222,52 @@ class OrderAlreadyCancelledException(AppException):
             status_code=400,
             error_code=ErrorCode.ORDER_ALREADY_CANCELLED,
             message="Отменённый заказ нельзя изменить",
+        )
+
+
+class UnsupportedImageTypeException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=400,
+            error_code=ErrorCode.UNSUPPORTED_IMAGE_TYPE,
+            message="Неподдерживаемый формат изображения. Разрешены: jpg, jpeg, png, webp",
+            field="file",
+        )
+
+
+class EmptyFileException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=400,
+            error_code=ErrorCode.EMPTY_FILE,
+            message="Нельзя загрузить пустой файл",
+            field="file",
+        )
+
+
+class FileTooLargeException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=413,
+            error_code=ErrorCode.FILE_TOO_LARGE,
+            message="Размер файла превышает 5 МБ",
+            field="file",
+        )
+
+
+class ProductImageNotFoundException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=404,
+            error_code=ErrorCode.PRODUCT_IMAGE_NOT_FOUND,
+            message="У товара нет загруженного изображения",
+        )
+
+
+class FileStorageException(AppException):
+    def __init__(self, message: str = "Ошибка при работе с файловым хранилищем"):
+        super().__init__(
+            status_code=503,
+            error_code=ErrorCode.FILE_STORAGE_ERROR,
+            message=message,
         )

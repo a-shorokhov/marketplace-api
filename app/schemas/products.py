@@ -28,3 +28,9 @@ class ProductResponse(BaseModel):
     price: Decimal
     stock: int
     image_key: Optional[str] = None
+
+
+class ProductImageUrlResponse(BaseModel):
+    product_id: int
+    image_key: str
+    download_url: str
