@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     CBR_API_URL: str = "https://www.cbr-xml-daily.ru/daily_json.js"
     CBR_TIMEOUT_SECONDS: int = Field(default=5, ge=1, le=60)
 
+    CORS_ORIGINS: list[str] = Field(default_factory=list)
+
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parent.parent.parent / ".env",
         env_file_encoding="utf-8",
@@ -38,7 +40,7 @@ class Settings(BaseSettings):
 settings = Settings()
 
 DB_URL = URL.create(
-    "postgresql+psycopg2",
+    "postgresql+asyncpg",
     username=settings.db_user,
     password=settings.db_password.get_secret_value(),
     host=settings.db_host,

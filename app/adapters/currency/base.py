@@ -12,5 +12,5 @@ class UnsupportedCurrencyError(CurrencyRateError):
 
 class CurrencyRateAdapter(ABC):
     @abstractmethod
-    def get_rate_to_rub(self, currency: str) -> Decimal:
+    async def get_rate_to_rub(self, currency: str) -> Decimal:
         pass

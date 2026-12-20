@@ -1,7 +1,7 @@
 from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from models.users import User
@@ -16,7 +16,7 @@ class EmailAlreadyExistsError(Exception):
 
 
 class UserRepository:
-    def __init__(self, db: Session = Depends(get_db)):
+    def __init__(self, db: AsyncSession = Depends(get_db)):
         self.db = db
 
     @staticmethod
@@ -27,58 +27,63 @@ class UserRepository:
             "email": user.email,
         }
 
-    def _commit(self):
+    async def _commit(self):
         try:
-            self.db.commit()
+            await self.db.commit()
         except IntegrityError as exc:
-            self.db.rollback()
-            constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-            if getattr(exc.orig, "pgcode", None) == "23505":
+            await self.db.rollback()
+            orig = getattr(exc.orig, "__cause__", exc.orig)
+            sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+            constraint = getattr(orig, "constraint_name", None) or getattr(
+                getattr(orig, "diag", None), "constraint_name", None
+            )
+            if sqlstate == "23505":
                 if constraint == "uq_users_username":
                     raise UserAlreadyExistsError from None
                 if constraint == "uq_users_email":
                     raise EmailAlreadyExistsError from None
             raise
         except SQLAlchemyError:
-            self.db.rollback()
+            await self.db.rollback()
             raise
 
-    def create_user(self, username: str, email: str, hashed_password: str):
+    async def create_user(self, username: str, email: str, hashed_password: str):
         user = User(username=username, email=email, hashed_password=hashed_password)
         self.db.add(user)
-        self._commit()
-        self.db.refresh(user)
+        await self._commit()
+        await self.db.refresh(user)
         return self._to_dict(user)
 
-    def get_all_users(self):
-        users = self.db.scalars(select(User).order_by(User.id)).all()
+    async def get_all_users(self):
+        result = await self.db.scalars(select(User).order_by(User.id))
+        users = result.all()
         return {user.id: self._to_dict(user) for user in users}
 
-    def get_user_by_id(self, user_id: int):
-        user = self.db.get(User, user_id)
+    async def get_user_by_id(self, user_id: int):
+        user = await self.db.get(User, user_id)
         return self._to_dict(user) if user is not None else None
 
-    def get_user_by_username(self, username: str):
-        user = self.db.scalar(select(User).where(User.username == username))
+    async def get_user_by_username(self, username: str):
+        user = await self.db.scalar(select(User).where(User.username == username))
         return self._to_dict(user) if user is not None else None
 
-    def edit_user(self, user_id: int, upd_data: dict):
-        user = self.db.get(User, user_id)
+    async def edit_user(self, user_id: int, upd_data: dict):
+        user = await self.db.get(User, user_id)
         if user is None:
             return None
         for key, value in upd_data.items():
             setattr(user, key, value)
-        self._commit()
-        self.db.refresh(user)
+        await self._commit()
+        await self.db.refresh(user)
         return self._to_dict(user)
 
-    def delete_user(self, user_id: int):
-        user = self.db.get(User, user_id)
+    async def delete_user(self, user_id: int):
+        user = await self.db.get(User, user_id)
         if user is not None:
-            self.db.delete(user)
-            self._commit()
+            await self.db.delete(user)
+            await self._commit()
 
-    def get_user_for_auth(self, username: str):
-        return self.db.scalar(
+    async def get_user_for_auth(self, username: str):
+        return await self.db.scalar(
             select(User).where(User.username == username)
         )

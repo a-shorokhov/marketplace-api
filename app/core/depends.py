@@ -20,7 +20,7 @@ oauth2_scheme = OAuth2PasswordBearer(
 )
 
 
-def get_current_user(
+async def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     repository: UserRepository = Depends(),
 ):
@@ -39,7 +39,7 @@ def get_current_user(
     except jwt.InvalidTokenError:
         raise InvalidTokenException() from None
 
-    user = repository.get_user_by_username(username)
+    user = await repository.get_user_by_username(username)
 
     if user is None or user["id"] != user_id:
         raise InvalidTokenException()
@@ -47,7 +47,7 @@ def get_current_user(
     return user
 
 
-def require_user_owner(
+async def require_user_owner(
     user_id: int,
     current_user: dict = Depends(get_current_user),
 ):
@@ -72,7 +72,7 @@ def get_file_storage():
         storage.client.close()
 
 
-def get_currency_adapter():
+async def get_currency_adapter():
     adapter = CBRCurrencyAdapter(
         api_url=settings.CBR_API_URL,
         timeout=settings.CBR_TIMEOUT_SECONDS,
@@ -81,4 +81,4 @@ def get_currency_adapter():
     try:
         yield adapter
     finally:
-        adapter.close()
+        await adapter.close()

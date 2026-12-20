@@ -16,68 +16,68 @@ router = APIRouter(tags=["users"])
 
 
 @router.post("/auth/register", status_code=201, response_model=UserResponse)
-def create_user(
+async def create_user(
     raw_user: CreateUserRequest,
     service: UserService = Depends(),
 ):
-    return service.create_user(raw_user)
+    return await service.create_user(raw_user)
 
 
 @router.post("/auth/login", response_model=Token)
-def login(
+async def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     service: UserService = Depends(),
 ):
-    return service.login(
+    return await service.login(
         form_data.username,
         form_data.password,
     )
 
 
 @router.post("/auth/refresh", response_model=Token)
-def refresh_token(
+async def refresh_token(
     body: RefreshTokenRequest,
     service: UserService = Depends(),
 ):
-    return service.refresh(body.refresh_token)
+    return await service.refresh(body.refresh_token)
 
 
 @router.get("/auth/me", response_model=UserResponse)
-def me(current_user: dict = Depends(get_current_user)):
+async def me(current_user: dict = Depends(get_current_user)):
     return current_user
 
 
 @router.get("/users", response_model=dict[int, UserResponse])
-def get_users(
+async def get_users(
     service: UserService = Depends(),
     current_user: dict = Depends(get_current_user),
 ):
-    return service.get_all_users()
+    return await service.get_all_users()
 
 
 @router.get("/users/{user_id}", response_model=UserResponse)
-def get_user_by_id(
+async def get_user_by_id(
     user_id: int,
     service: UserService = Depends(),
     current_user: dict = Depends(get_current_user),
 ):
-    return service.get_user_by_id(user_id)
+    return await service.get_user_by_id(user_id)
 
 
 @router.put("/users/{user_id}", response_model=UserResponse)
-def update_user(
+async def update_user(
     user_id: int,
     upd_data: UpdateUserRequest,
     service: UserService = Depends(),
     current_user: dict = Depends(require_user_owner),
 ):
-    return service.edit_user(user_id, upd_data)
+    return await service.edit_user(user_id, upd_data)
 
 
 @router.delete("/users/{user_id}")
-def delete_user(
+async def delete_user(
     user_id: int,
     service: UserService = Depends(),
     current_user: dict = Depends(require_user_owner),
 ):
-    return service.delete_user(user_id)
+    return await service.delete_user(user_id)

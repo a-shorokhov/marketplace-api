@@ -3,7 +3,7 @@ from decimal import Decimal
 from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from models.enums import OrderStatus
@@ -13,7 +13,7 @@ from models.products import Product
 
 
 class OrderRepository:
-    def __init__(self, db: Session = Depends(get_db)):
+    def __init__(self, db: AsyncSession = Depends(get_db)):
         self.db = db
 
     @staticmethod
@@ -37,40 +37,41 @@ class OrderRepository:
             "items": [cls._item_to_dict(item) for item in items],
         }
 
-    def _commit(self):
+    async def _commit(self):
         try:
-            self.db.commit()
+            await self.db.commit()
         except SQLAlchemyError:
-            self.db.rollback()
+            await self.db.rollback()
             raise
 
-    def _get_items_for_order(self, order_id: int):
-        return list(
-            self.db.scalars(
-                select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
-            ).all()
+    async def _get_items_for_order(self, order_id: int):
+        result = await self.db.scalars(
+            select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
         )
+        return list(result.all())
 
-    def _restore_stock_for_items(self, items: list[OrderItem]):
+    async def _restore_stock_for_items(self, items: list[OrderItem]):
         product_ids = [item.product_id for item in items]
         if not product_ids:
             return
-        products = self.db.scalars(
+        result = await self.db.scalars(
             select(Product).where(Product.id.in_(product_ids)).with_for_update()
-        ).all()
+        )
+        products = result.all()
         products_by_id = {product.id: product for product in products}
         for item in items:
             product = products_by_id.get(item.product_id)
             if product is not None:
                 product.stock += item.quantity
 
-    def get_products_for_order(self, product_ids: list[int]):
-        products = self.db.scalars(
+    async def get_products_for_order(self, product_ids: list[int]):
+        result = await self.db.scalars(
             select(Product).where(Product.id.in_(product_ids)).with_for_update()
-        ).all()
+        )
+        products = result.all()
         return {product.id: product for product in products}
 
-    def create_order(
+    async def create_order(
         self,
         user_id: int,
         address: str,
@@ -87,7 +88,7 @@ class OrderRepository:
             address=address,
         )
         self.db.add(order)
-        self.db.flush()
+        await self.db.flush()
 
         order_items = []
         for item in items_data:
@@ -100,13 +101,13 @@ class OrderRepository:
             self.db.add(order_item)
             order_items.append(order_item)
 
-        self._commit()
-        self.db.refresh(order)
+        await self._commit()
+        await self.db.refresh(order)
         for order_item in order_items:
-            self.db.refresh(order_item)
+            await self.db.refresh(order_item)
         return self._to_dict(order, order_items)
 
-    def get_orders_by_user(
+    async def get_orders_by_user(
         self,
         user_id: int,
         status: OrderStatus | None = None,
@@ -117,33 +118,34 @@ class OrderRepository:
         if status is not None:
             stmt = stmt.where(Order.status == status)
         stmt = stmt.limit(limit).offset(offset)
-        orders = self.db.scalars(stmt).all()
-        return [self._to_dict(order, self._get_items_for_order(order.id)) for order in orders]
+        result = await self.db.scalars(stmt)
+        orders = result.all()
+        return [self._to_dict(order, await self._get_items_for_order(order.id)) for order in orders]
 
-    def get_order_by_id(self, order_id: int):
-        order = self.db.get(Order, order_id)
+    async def get_order_by_id(self, order_id: int):
+        order = await self.db.get(Order, order_id)
         if order is None:
             return None
-        return self._to_dict(order, self._get_items_for_order(order.id))
+        return self._to_dict(order, await self._get_items_for_order(order.id))
 
-    def edit_order(self, order_id: int, upd_data: dict, restore_stock: bool = False):
-        order = self.db.get(Order, order_id)
+    async def edit_order(self, order_id: int, upd_data: dict, restore_stock: bool = False):
+        order = await self.db.get(Order, order_id)
         if order is None:
             return None
-        items = self._get_items_for_order(order.id)
+        items = await self._get_items_for_order(order.id)
         if restore_stock:
-            self._restore_stock_for_items(items)
+            await self._restore_stock_for_items(items)
         for key, value in upd_data.items():
             setattr(order, key, value)
-        self._commit()
-        self.db.refresh(order)
+        await self._commit()
+        await self.db.refresh(order)
         return self._to_dict(order, items)
 
-    def delete_order(self, order_id: int, restore_stock: bool = False):
-        order = self.db.get(Order, order_id)
+    async def delete_order(self, order_id: int, restore_stock: bool = False):
+        order = await self.db.get(Order, order_id)
         if order is not None:
             if restore_stock:
-                items = self._get_items_for_order(order.id)
-                self._restore_stock_for_items(items)
-            self.db.delete(order)
-            self._commit()
+                items = await self._get_items_for_order(order.id)
+                await self._restore_stock_for_items(items)
+            await self.db.delete(order)
+            await self._commit()

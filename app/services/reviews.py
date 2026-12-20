@@ -20,12 +20,12 @@ class ReviewService:
         self.repository = repository
         self.product_repository = product_repository
 
-    def create_review(self, product_id: int, user_id: int, raw_review: CreateReviewRequest):
-        if self.product_repository.get_product_by_id(product_id) is None:
+    async def create_review(self, product_id: int, user_id: int, raw_review: CreateReviewRequest):
+        if await self.product_repository.get_product_by_id(product_id) is None:
             raise ProductNotFoundException()
 
         try:
-            return self.repository.create_review(
+            return await self.repository.create_review(
                 user_id=user_id,
                 product_id=product_id,
                 rating=raw_review.rating,
@@ -34,7 +34,7 @@ class ReviewService:
         except ReviewAlreadyExistsError:
             raise ReviewAlreadyExistsException()
 
-    def get_reviews_by_product(
+    async def get_reviews_by_product(
         self,
         product_id: int,
         min_rating: int | None = None,
@@ -42,10 +42,10 @@ class ReviewService:
         limit: int = 20,
         offset: int = 0,
     ):
-        if self.product_repository.get_product_by_id(product_id) is None:
+        if await self.product_repository.get_product_by_id(product_id) is None:
             raise ProductNotFoundException()
 
-        return self.repository.get_reviews_by_product(
+        return await self.repository.get_reviews_by_product(
             product_id=product_id,
             min_rating=min_rating,
             max_rating=max_rating,
@@ -53,16 +53,16 @@ class ReviewService:
             offset=offset,
         )
 
-    def get_review_by_id(self, review_id: int):
-        review = self.repository.get_review_by_id(review_id)
+    async def get_review_by_id(self, review_id: int):
+        review = await self.repository.get_review_by_id(review_id)
 
         if review is None:
             raise ReviewNotFoundException()
 
         return review
 
-    def edit_review(self, review_id: int, user_id: int, upd_data: UpdateReviewRequest):
-        review = self.repository.get_review_by_id(review_id)
+    async def edit_review(self, review_id: int, user_id: int, upd_data: UpdateReviewRequest):
+        review = await self.repository.get_review_by_id(review_id)
 
         if review is None:
             raise ReviewNotFoundException()
@@ -71,15 +71,15 @@ class ReviewService:
             raise ReviewAccessDeniedException()
 
         clear_dict = upd_data.model_dump(exclude_unset=True)
-        review = self.repository.edit_review(review_id, clear_dict)
+        review = await self.repository.edit_review(review_id, clear_dict)
 
         if review is None:
             raise ReviewNotFoundException()
 
         return review
 
-    def delete_review(self, review_id: int, user_id: int):
-        review = self.repository.get_review_by_id(review_id)
+    async def delete_review(self, review_id: int, user_id: int):
+        review = await self.repository.get_review_by_id(review_id)
 
         if review is None:
             raise ReviewNotFoundException()
@@ -87,7 +87,7 @@ class ReviewService:
         if review["user_id"] != user_id:
             raise ReviewAccessDeniedException()
 
-        self.repository.delete_review(review_id)
+        await self.repository.delete_review(review_id)
 
         return {
             "success": True,

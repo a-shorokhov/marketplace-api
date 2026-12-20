@@ -1,25 +1,44 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.v1 import orders_router, products_router, reviews_router, users_router
+from core.config import settings
 from core.database import Base, engine
 from core.handlers import register_exception_handlers
+from core.middleware import register_request_logging_middleware
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(engine)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     try:
         yield
     finally:
-        engine.dispose()
+        await engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_methods=["*"],
+    allow_headers=["Content-Type", "Authorization"],
+    allow_credentials=False,
+)
+register_request_logging_middleware(app)
 register_exception_handlers(app)
 
 

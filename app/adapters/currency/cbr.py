@@ -12,15 +12,15 @@ from adapters.currency.base import (
 class CBRCurrencyAdapter(CurrencyRateAdapter):
     def __init__(self, api_url: str, timeout: int = 5):
         self.api_url = api_url
-        self.client = httpx.Client(timeout=timeout)
+        self.client = httpx.AsyncClient(timeout=timeout)
 
-    def get_rate_to_rub(self, currency: str) -> Decimal:
+    async def get_rate_to_rub(self, currency: str) -> Decimal:
         code = currency.upper()
         if code == "RUB":
             return Decimal("1")
 
         try:
-            response = self.client.get(self.api_url)
+            response = await self.client.get(self.api_url)
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as error:
@@ -44,5 +44,5 @@ class CBRCurrencyAdapter(CurrencyRateAdapter):
 
         return value / nominal
 
-    def close(self) -> None:
-        self.client.close()
+    async def close(self) -> None:
+        await self.client.aclose()

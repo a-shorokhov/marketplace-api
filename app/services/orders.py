@@ -35,12 +35,12 @@ class OrderService:
         delivery = Decimal("0.00") if discounted >= FREE_DELIVERY_THRESHOLD else DELIVERY_FEE
         return (discounted + delivery).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    def create_order(self, user_id: int, raw_order: CreateOrderRequest):
+    async def create_order(self, user_id: int, raw_order: CreateOrderRequest):
         product_ids = [item.product_id for item in raw_order.items]
         if len(product_ids) != len(set(product_ids)):
             raise DuplicateOrderProductException()
 
-        products_map = self.repository.get_products_for_order(product_ids)
+        products_map = await self.repository.get_products_for_order(product_ids)
 
         subtotal = Decimal("0.00")
         items_data = []
@@ -64,7 +64,7 @@ class OrderService:
             )
 
         total_price = self._calculate_total_price(subtotal)
-        return self.repository.create_order(
+        return await self.repository.create_order(
             user_id=user_id,
             address=raw_order.address,
             total_price=total_price,
@@ -72,66 +72,51 @@ class OrderService:
             products_map=products_map,
         )
 
-    def get_orders_by_user(
+    async def get_orders_by_user(
         self,
         user_id: int,
         status: OrderStatus | None = None,
         limit: int = 20,
         offset: int = 0,
     ):
-        return self.repository.get_orders_by_user(
+        return await self.repository.get_orders_by_user(
             user_id=user_id,
             status=status,
             limit=limit,
             offset=offset,
         )
 
-    def get_order_by_id(self, order_id: int, user_id: int):
-        order = self.repository.get_order_by_id(order_id)
-
+    async def get_order_by_id(self, order_id: int, user_id: int):
+        order = await self.repository.get_order_by_id(order_id)
         if order is None:
             raise OrderNotFoundException()
-
         if order["user_id"] != user_id:
             raise OrderAccessDeniedException()
-
         return order
 
-    def edit_order(self, order_id: int, user_id: int, upd_data: UpdateOrderRequest):
-        order = self.repository.get_order_by_id(order_id)
-
+    async def edit_order(self, order_id: int, user_id: int, upd_data: UpdateOrderRequest):
+        order = await self.repository.get_order_by_id(order_id)
         if order is None:
             raise OrderNotFoundException()
-
         if order["user_id"] != user_id:
             raise OrderAccessDeniedException()
-
         if order["status"] == OrderStatus.cancelled:
             raise OrderAlreadyCancelledException()
 
         clear_dict = upd_data.model_dump(exclude_unset=True)
         restore_stock = clear_dict.get("status") == OrderStatus.cancelled
-
-        order = self.repository.edit_order(order_id, clear_dict, restore_stock=restore_stock)
-
+        order = await self.repository.edit_order(order_id, clear_dict, restore_stock=restore_stock)
         if order is None:
             raise OrderNotFoundException()
-
         return order
 
-    def delete_order(self, order_id: int, user_id: int):
-        order = self.repository.get_order_by_id(order_id)
-
+    async def delete_order(self, order_id: int, user_id: int):
+        order = await self.repository.get_order_by_id(order_id)
         if order is None:
             raise OrderNotFoundException()
-
         if order["user_id"] != user_id:
             raise OrderAccessDeniedException()
 
         restore_stock = order["status"] != OrderStatus.cancelled
-        self.repository.delete_order(order_id, restore_stock=restore_stock)
-
-        return {
-            "success": True,
-            "message": "Заказ удалён",
-        }
+        await self.repository.delete_order(order_id, restore_stock=restore_stock)
+        return {"success": True, "message": "Заказ удалён"}

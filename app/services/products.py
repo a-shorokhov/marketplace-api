@@ -1,3 +1,4 @@
+import asyncio
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from uuid import uuid4
@@ -40,10 +41,10 @@ class ProductService:
     def __init__(self, repository: ProductRepository = Depends()):
         self.repository = repository
 
-    def create_product(self, raw_product: CreateProductRequest):
-        return self.repository.create_product(raw_product.model_dump())
+    async def create_product(self, raw_product: CreateProductRequest):
+        return await self.repository.create_product(raw_product.model_dump())
 
-    def get_all_products(
+    async def get_all_products(
         self,
         category: str | None = None,
         min_price: Decimal | None = None,
@@ -52,7 +53,7 @@ class ProductService:
         limit: int = 20,
         offset: int = 0,
     ):
-        return self.repository.get_all_products(
+        return await self.repository.get_all_products(
             category=category,
             min_price=min_price,
             max_price=max_price,
@@ -61,36 +62,36 @@ class ProductService:
             offset=offset,
         )
 
-    def get_product_by_id(self, product_id: int):
-        product = self.repository.get_product_by_id(product_id)
+    async def get_product_by_id(self, product_id: int):
+        product = await self.repository.get_product_by_id(product_id)
 
         if product is None:
             raise ProductNotFoundException()
 
         return product
 
-    def edit_product(self, product_id: int, upd_data: UpdateProductRequest):
-        product = self.repository.get_product_by_id(product_id)
+    async def edit_product(self, product_id: int, upd_data: UpdateProductRequest):
+        product = await self.repository.get_product_by_id(product_id)
 
         if product is None:
             raise ProductNotFoundException()
 
         clear_dict = upd_data.model_dump(exclude_unset=True)
-        product = self.repository.edit_product(product_id, clear_dict)
+        product = await self.repository.edit_product(product_id, clear_dict)
 
         if product is None:
             raise ProductNotFoundException()
 
         return product
 
-    def delete_product(self, product_id: int):
-        product = self.repository.get_product_by_id(product_id)
+    async def delete_product(self, product_id: int):
+        product = await self.repository.get_product_by_id(product_id)
 
         if product is None:
             raise ProductNotFoundException()
 
         try:
-            self.repository.delete_product(product_id)
+            await self.repository.delete_product(product_id)
         except IntegrityError:
             raise ProductInUseException()
 
@@ -109,8 +110,8 @@ class ProductImageService:
         self.repository = repository
         self.storage = storage
 
-    def upload_image(self, product_id: int, file: UploadFile):
-        product = self.repository.get_product_by_id(product_id)
+    async def upload_image(self, product_id: int, file: UploadFile):
+        product = await self.repository.get_product_by_id(product_id)
         if product is None:
             raise ProductNotFoundException()
 
@@ -119,7 +120,7 @@ class ProductImageService:
         if content_type not in ALLOWED_IMAGE_CONTENT_TYPES or (ext and ext not in ALLOWED_IMAGE_EXTENSIONS):
             raise UnsupportedImageTypeException()
 
-        data = file.file.read(MAX_IMAGE_SIZE_BYTES + 1)
+        data = await file.read(MAX_IMAGE_SIZE_BYTES + 1)
         if not data:
             raise EmptyFileException()
         if len(data) > MAX_IMAGE_SIZE_BYTES:
@@ -130,28 +131,28 @@ class ProductImageService:
         old_key = product["image_key"]
 
         try:
-            self.storage.upload_file(key=key, data=data, content_type=content_type)
+            await asyncio.to_thread(self.storage.upload_file, key, data, content_type)
         except FileStorageError as error:
             raise FileStorageException(str(error))
 
-        updated_product = self.repository.edit_product(product_id, {"image_key": key})
+        updated_product = await self.repository.edit_product(product_id, {"image_key": key})
         if old_key and old_key != key:
             try:
-                self.storage.delete_file(old_key)
+                await asyncio.to_thread(self.storage.delete_file, old_key)
             except FileStorageError:
                 pass
 
         return updated_product
 
-    def get_image_url(self, product_id: int):
-        product = self.repository.get_product_by_id(product_id)
+    async def get_image_url(self, product_id: int):
+        product = await self.repository.get_product_by_id(product_id)
         if product is None:
             raise ProductNotFoundException()
         if not product["image_key"]:
             raise ProductImageNotFoundException()
 
         try:
-            download_url = self.storage.get_download_url(product["image_key"])
+            download_url = await asyncio.to_thread(self.storage.get_download_url, product["image_key"])
         except StoredFileNotFound:
             raise ProductImageNotFoundException()
         except FileStorageError as error:
@@ -163,19 +164,19 @@ class ProductImageService:
             "download_url": download_url,
         }
 
-    def delete_image(self, product_id: int):
-        product = self.repository.get_product_by_id(product_id)
+    async def delete_image(self, product_id: int):
+        product = await self.repository.get_product_by_id(product_id)
         if product is None:
             raise ProductNotFoundException()
         if not product["image_key"]:
             raise ProductImageNotFoundException()
 
         try:
-            self.storage.delete_file(product["image_key"])
+            await asyncio.to_thread(self.storage.delete_file, product["image_key"])
         except FileStorageError as error:
             raise FileStorageException(str(error))
 
-        self.repository.edit_product(product_id, {"image_key": None})
+        await self.repository.edit_product(product_id, {"image_key": None})
 
         return {
             "success": True,
@@ -192,14 +193,14 @@ class ProductCurrencyService:
         self.repository = repository
         self.currency_adapter = currency_adapter
 
-    def get_product_price(self, product_id: int, currency: str):
-        product = self.repository.get_product_by_id(product_id)
+    async def get_product_price(self, product_id: int, currency: str):
+        product = await self.repository.get_product_by_id(product_id)
         if product is None:
             raise ProductNotFoundException()
 
         code = currency.upper()
         try:
-            rate = self.currency_adapter.get_rate_to_rub(code)
+            rate = await self.currency_adapter.get_rate_to_rub(code)
         except UnsupportedCurrencyError:
             raise UnsupportedCurrencyException(code)
         except CurrencyRateError as error:
