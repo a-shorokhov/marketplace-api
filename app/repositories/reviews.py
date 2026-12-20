@@ -51,10 +51,21 @@ class ReviewRepository:
         self.db.refresh(review)
         return self._to_dict(review)
 
-    def get_reviews_by_product(self, product_id: int):
-        reviews = self.db.scalars(
-            select(Review).where(Review.product_id == product_id).order_by(Review.id)
-        ).all()
+    def get_reviews_by_product(
+        self,
+        product_id: int,
+        min_rating: int | None = None,
+        max_rating: int | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ):
+        stmt = select(Review).where(Review.product_id == product_id).order_by(Review.id)
+        if min_rating is not None:
+            stmt = stmt.where(Review.rating >= min_rating)
+        if max_rating is not None:
+            stmt = stmt.where(Review.rating <= max_rating)
+        stmt = stmt.limit(limit).offset(offset)
+        reviews = self.db.scalars(stmt).all()
         return [self._to_dict(review) for review in reviews]
 
     def get_review_by_id(self, review_id: int):

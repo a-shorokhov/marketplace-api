@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query
 
 from core.depends import get_current_user
 from schemas.reviews import (
@@ -15,9 +17,19 @@ router = APIRouter(tags=["reviews"])
 @router.get("/products/{product_id}/reviews", response_model=list[ReviewResponse])
 def get_product_reviews(
     product_id: int,
+    min_rating: Optional[int] = Query(default=None, ge=1, le=5),
+    max_rating: Optional[int] = Query(default=None, ge=1, le=5),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     service: ReviewService = Depends(),
 ):
-    return service.get_reviews_by_product(product_id)
+    return service.get_reviews_by_product(
+        product_id=product_id,
+        min_rating=min_rating,
+        max_rating=max_rating,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/reviews/{review_id}", response_model=ReviewResponse)

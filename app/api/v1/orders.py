@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query
 
 from core.depends import get_current_user
+from models.enums import OrderStatus
 from schemas.orders import (
     CreateOrderRequest,
     OrderResponse,
@@ -23,10 +26,18 @@ def create_order(
 
 @router.get("/orders", response_model=list[OrderResponse])
 def get_orders(
+    status: Optional[OrderStatus] = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     service: OrderService = Depends(),
     current_user: dict = Depends(get_current_user),
 ):
-    return service.get_orders_by_user(current_user["id"])
+    return service.get_orders_by_user(
+        user_id=current_user["id"],
+        status=status,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/orders/{order_id}", response_model=OrderResponse)

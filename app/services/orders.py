@@ -72,8 +72,19 @@ class OrderService:
             products_map=products_map,
         )
 
-    def get_orders_by_user(self, user_id: int):
-        return self.repository.get_orders_by_user(user_id)
+    def get_orders_by_user(
+        self,
+        user_id: int,
+        status: OrderStatus | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ):
+        return self.repository.get_orders_by_user(
+            user_id=user_id,
+            status=status,
+            limit=limit,
+            offset=offset,
+        )
 
     def get_order_by_id(self, order_id: int, user_id: int):
         order = self.repository.get_order_by_id(order_id)

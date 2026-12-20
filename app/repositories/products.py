@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -37,8 +39,26 @@ class ProductRepository:
         self.db.refresh(product)
         return self._to_dict(product)
 
-    def get_all_products(self):
-        products = self.db.scalars(select(Product).order_by(Product.id)).all()
+    def get_all_products(
+        self,
+        category: str | None = None,
+        min_price: Decimal | None = None,
+        max_price: Decimal | None = None,
+        search: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ):
+        stmt = select(Product).order_by(Product.id)
+        if category is not None:
+            stmt = stmt.where(Product.category == category)
+        if min_price is not None:
+            stmt = stmt.where(Product.price >= min_price)
+        if max_price is not None:
+            stmt = stmt.where(Product.price <= max_price)
+        if search is not None:
+            stmt = stmt.where(Product.name.ilike(f"%{search}%"))
+        stmt = stmt.limit(limit).offset(offset)
+        products = self.db.scalars(stmt).all()
         return [self._to_dict(product) for product in products]
 
     def get_product_by_id(self, product_id: int):

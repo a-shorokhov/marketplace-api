@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from core.database import get_db
+from models.enums import OrderStatus
 from models.order_items import OrderItem
 from models.orders import Order
 from models.products import Product
@@ -105,10 +106,18 @@ class OrderRepository:
             self.db.refresh(order_item)
         return self._to_dict(order, order_items)
 
-    def get_orders_by_user(self, user_id: int):
-        orders = self.db.scalars(
-            select(Order).where(Order.user_id == user_id).order_by(Order.id)
-        ).all()
+    def get_orders_by_user(
+        self,
+        user_id: int,
+        status: OrderStatus | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ):
+        stmt = select(Order).where(Order.user_id == user_id).order_by(Order.id)
+        if status is not None:
+            stmt = stmt.where(Order.status == status)
+        stmt = stmt.limit(limit).offset(offset)
+        orders = self.db.scalars(stmt).all()
         return [self._to_dict(order, self._get_items_for_order(order.id)) for order in orders]
 
     def get_order_by_id(self, order_id: int):

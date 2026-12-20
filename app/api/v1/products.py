@@ -1,3 +1,6 @@
+from decimal import Decimal
+from typing import Optional
+
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from core.depends import get_current_user
@@ -16,9 +19,22 @@ router = APIRouter(tags=["products"])
 
 @router.get("/products", response_model=list[ProductResponse])
 def get_products(
+    category: Optional[str] = Query(default=None),
+    min_price: Optional[Decimal] = Query(default=None, ge=0),
+    max_price: Optional[Decimal] = Query(default=None, ge=0),
+    search: Optional[str] = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     service: ProductService = Depends(),
 ):
-    return service.get_all_products()
+    return service.get_all_products(
+        category=category,
+        min_price=min_price,
+        max_price=max_price,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/products/{product_id}", response_model=ProductResponse)

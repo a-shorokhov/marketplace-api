@@ -43,8 +43,23 @@ class ProductService:
     def create_product(self, raw_product: CreateProductRequest):
         return self.repository.create_product(raw_product.model_dump())
 
-    def get_all_products(self):
-        return self.repository.get_all_products()
+    def get_all_products(
+        self,
+        category: str | None = None,
+        min_price: Decimal | None = None,
+        max_price: Decimal | None = None,
+        search: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ):
+        return self.repository.get_all_products(
+            category=category,
+            min_price=min_price,
+            max_price=max_price,
+            search=search,
+            limit=limit,
+            offset=offset,
+        )
 
     def get_product_by_id(self, product_id: int):
         product = self.repository.get_product_by_id(product_id)

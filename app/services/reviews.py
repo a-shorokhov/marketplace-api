@@ -34,11 +34,24 @@ class ReviewService:
         except ReviewAlreadyExistsError:
             raise ReviewAlreadyExistsException()
 
-    def get_reviews_by_product(self, product_id: int):
+    def get_reviews_by_product(
+        self,
+        product_id: int,
+        min_rating: int | None = None,
+        max_rating: int | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ):
         if self.product_repository.get_product_by_id(product_id) is None:
             raise ProductNotFoundException()
 
-        return self.repository.get_reviews_by_product(product_id)
+        return self.repository.get_reviews_by_product(
+            product_id=product_id,
+            min_rating=min_rating,
+            max_rating=max_rating,
+            limit=limit,
+            offset=offset,
+        )
 
     def get_review_by_id(self, review_id: int):
         review = self.repository.get_review_by_id(review_id)
