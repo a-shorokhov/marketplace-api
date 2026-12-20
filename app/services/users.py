@@ -1,14 +1,22 @@
+import jwt
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
 
 from core.exceptions import (
     EmailAlreadyExistsException,
     IncorrectCredentialsException,
+    InvalidTokenException,
     UserAlreadyExistsException,
     UserHasContentException,
     UserNotFoundException,
 )
-from core.security import create_access_token, hash_password, verify_password
+from core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    hash_password,
+    verify_password,
+)
 from repositories.users import EmailAlreadyExistsError, UserAlreadyExistsError, UserRepository
 from schemas.users import CreateUserRequest, UpdateUserRequest
 
@@ -48,16 +56,41 @@ class UserService:
         ):
             raise IncorrectCredentialsException()
 
-        token = create_access_token(
-            {
-                "username": user.username,
-                "user_id": user.id,
-            }
-        )
+        token_data = {
+            "username": user.username,
+            "user_id": user.id,
+        }
 
         return {
             "success": True,
-            "access_token": token,
+            "access_token": create_access_token(token_data),
+            "refresh_token": create_refresh_token(token_data),
+            "token_type": "bearer",
+        }
+
+    def refresh(self, refresh_token: str):
+        try:
+            payload = decode_token(refresh_token, expected_type="refresh")
+            username = payload["username"]
+            user_id = payload["user_id"]
+            if not isinstance(username, str) or type(user_id) is not int:
+                raise InvalidTokenException()
+        except jwt.InvalidTokenError:
+            raise InvalidTokenException() from None
+
+        user = self.repository.get_user_by_username(username)
+        if user is None or user["id"] != user_id:
+            raise InvalidTokenException()
+
+        token_data = {
+            "username": user["username"],
+            "user_id": user["id"],
+        }
+
+        return {
+            "success": True,
+            "access_token": create_access_token(token_data),
+            "refresh_token": create_refresh_token(token_data),
             "token_type": "bearer",
         }
 

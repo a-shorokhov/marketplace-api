@@ -4,6 +4,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from core.depends import get_current_user, require_user_owner
 from schemas.users import (
     CreateUserRequest,
+    RefreshTokenRequest,
     Token,
     UpdateUserRequest,
     UserResponse,
@@ -31,6 +32,14 @@ def login(
         form_data.username,
         form_data.password,
     )
+
+
+@router.post("/auth/refresh", response_model=Token)
+def refresh_token(
+    body: RefreshTokenRequest,
+    service: UserService = Depends(),
+):
+    return service.refresh(body.refresh_token)
 
 
 @router.get("/auth/me", response_model=UserResponse)

@@ -10,6 +10,7 @@ from core.exceptions import (
     AuthenticationRequiredException,
     InvalidTokenException,
 )
+from core.security import decode_token
 from repositories.users import UserRepository
 
 
@@ -27,12 +28,7 @@ def get_current_user(
         raise AuthenticationRequiredException()
 
     try:
-        payload = jwt.decode(
-            token,
-            settings.SECRET_KEY.get_secret_value(),
-            algorithms=[settings.TOKEN_ALGORITHM],
-            options={"require": ["exp", "username", "user_id"]},
-        )
+        payload = decode_token(token, expected_type="access")
 
         username = payload["username"]
         user_id = payload["user_id"]

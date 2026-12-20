@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     SECRET_KEY: SecretStr = Field(min_length=32)
     TOKEN_LIFETIME_MINUTES: int = Field(default=30, gt=0)
+    REFRESH_TOKEN_LIFETIME_DAYS: int = Field(default=7, gt=0)
     TOKEN_ALGORITHM: Literal["HS256"] = "HS256"
 
     S3_ENDPOINT: str = "https://storage.yandexcloud.net"

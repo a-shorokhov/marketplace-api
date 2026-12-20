@@ -21,10 +21,40 @@ def create_access_token(data: dict) -> str:
         minutes=settings.TOKEN_LIFETIME_MINUTES
     )
 
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire, "type": "access"})
 
     return jwt.encode(
         to_encode,
         settings.SECRET_KEY.get_secret_value(),
         algorithm=settings.TOKEN_ALGORITHM,
     )
+
+
+def create_refresh_token(data: dict) -> str:
+    to_encode = data.copy()
+
+    expire = datetime.now(timezone.utc) + timedelta(
+        days=settings.REFRESH_TOKEN_LIFETIME_DAYS
+    )
+
+    to_encode.update({"exp": expire, "type": "refresh"})
+
+    return jwt.encode(
+        to_encode,
+        settings.SECRET_KEY.get_secret_value(),
+        algorithm=settings.TOKEN_ALGORITHM,
+    )
+
+
+def decode_token(token: str, expected_type: str) -> dict:
+    payload = jwt.decode(
+        token,
+        settings.SECRET_KEY.get_secret_value(),
+        algorithms=[settings.TOKEN_ALGORITHM],
+        options={"require": ["exp", "username", "user_id", "type"]},
+    )
+
+    if payload.get("type") != expected_type:
+        raise jwt.InvalidTokenError("Invalid token type")
+
+    return payload
