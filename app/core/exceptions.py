@@ -22,6 +22,10 @@ class ErrorCode(str, Enum):
     DUPLICATE_ORDER_PRODUCT = "DUPLICATE_ORDER_PRODUCT"
     INSUFFICIENT_STOCK = "INSUFFICIENT_STOCK"
     ORDER_ALREADY_CANCELLED = "ORDER_ALREADY_CANCELLED"
+    ORDER_STATUS_CHANGE_FORBIDDEN = "ORDER_STATUS_CHANGE_FORBIDDEN"
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    HTTP_ERROR = "HTTP_ERROR"
+    INTERNAL_SERVER_ERROR = "INTERNAL_SERVER_ERROR"
     UNSUPPORTED_IMAGE_TYPE = "UNSUPPORTED_IMAGE_TYPE"
     EMPTY_FILE = "EMPTY_FILE"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
@@ -224,6 +228,15 @@ class OrderAlreadyCancelledException(AppException):
             status_code=400,
             error_code=ErrorCode.ORDER_ALREADY_CANCELLED,
             message="Отменённый заказ нельзя изменить",
+        )
+
+
+class OrderStatusChangeForbiddenException(AppException):
+    def __init__(self, message: str = "Нельзя изменить или удалить заказ в текущем статусе"):
+        super().__init__(
+            status_code=400,
+            error_code=ErrorCode.ORDER_STATUS_CHANGE_FORBIDDEN,
+            message=message,
         )
 
 

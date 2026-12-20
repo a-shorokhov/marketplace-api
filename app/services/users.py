@@ -1,6 +1,5 @@
 import jwt
 from fastapi import Depends
-from sqlalchemy.exc import IntegrityError
 
 from core.exceptions import (
     EmailAlreadyExistsException,
@@ -17,7 +16,12 @@ from core.security import (
     hash_password,
     verify_password,
 )
-from repositories.users import EmailAlreadyExistsError, UserAlreadyExistsError, UserRepository
+from repositories.users import (
+    EmailAlreadyExistsError,
+    UserAlreadyExistsError,
+    UserHasContentError,
+    UserRepository,
+)
 from schemas.users import CreateUserRequest, UpdateUserRequest
 
 
@@ -30,7 +34,7 @@ class UserService:
             raise UserAlreadyExistsException()
 
         try:
-            user = await self.repository.create_user(
+            return await self.repository.create_user(
                 raw_user.username,
                 raw_user.email,
                 hash_password(raw_user.password),
@@ -39,13 +43,6 @@ class UserService:
             raise EmailAlreadyExistsException()
         except UserAlreadyExistsError:
             raise UserAlreadyExistsException()
-
-        return {
-            "success": True,
-            "id": user["id"],
-            "username": user["username"],
-            "email": user["email"],
-        }
 
     async def login(self, username: str, password: str):
         user = await self.repository.get_user_for_auth(username)
@@ -56,7 +53,6 @@ class UserService:
         token_data = {"username": user.username, "user_id": user.id}
 
         return {
-            "success": True,
             "access_token": create_access_token(token_data),
             "refresh_token": create_refresh_token(token_data),
             "token_type": "bearer",
@@ -79,20 +75,19 @@ class UserService:
         token_data = {"username": user["username"], "user_id": user["id"]}
 
         return {
-            "success": True,
             "access_token": create_access_token(token_data),
             "refresh_token": create_refresh_token(token_data),
             "token_type": "bearer",
         }
 
-    async def get_all_users(self):
-        return await self.repository.get_all_users()
+    async def get_all_users(self, limit: int = 20, offset: int = 0):
+        return await self.repository.get_all_users(limit=limit, offset=offset)
 
     async def get_user_by_id(self, user_id: int):
         user = await self.repository.get_user_by_id(user_id)
         if user is None:
             raise UserNotFoundException()
-        return {"success": True, "id": user["id"], "username": user["username"], "email": user["email"]}
+        return user
 
     async def edit_user(self, user_id: int, upd_data: UpdateUserRequest):
         if await self.repository.get_user_by_id(user_id) is None:
@@ -109,7 +104,7 @@ class UserService:
 
         if user is None:
             raise UserNotFoundException()
-        return {"success": True, "id": user["id"], "username": user["username"], "email": user["email"]}
+        return user
 
     async def delete_user(self, user_id: int):
         if await self.repository.get_user_by_id(user_id) is None:
@@ -117,7 +112,7 @@ class UserService:
 
         try:
             await self.repository.delete_user(user_id)
-        except IntegrityError:
+        except UserHasContentError:
             raise UserHasContentException()
 
         return {"success": True, "message": "Пользователь удалён"}

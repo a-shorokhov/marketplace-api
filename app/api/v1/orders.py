@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from core.depends import get_current_user
 from models.enums import OrderStatus
+from schemas.common import MessageResponse
 from schemas.orders import (
     CreateOrderRequest,
     OrderResponse,
@@ -59,7 +60,7 @@ async def update_order(
     return await service.edit_order(order_id, current_user["id"], upd_data)
 
 
-@router.delete("/orders/{order_id}")
+@router.delete("/orders/{order_id}", response_model=MessageResponse)
 async def delete_order(
     order_id: int,
     service: OrderService = Depends(),

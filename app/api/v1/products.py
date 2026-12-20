@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from core.depends import get_current_user
+from schemas.common import MessageResponse
 from schemas.products import (
     CreateProductRequest,
     ProductImageUrlResponse,
@@ -64,7 +65,7 @@ async def update_product(
     return await service.edit_product(product_id, upd_data)
 
 
-@router.delete("/products/{product_id}")
+@router.delete("/products/{product_id}", response_model=MessageResponse)
 async def delete_product(
     product_id: int,
     service: ProductService = Depends(),
@@ -91,7 +92,7 @@ async def get_product_image(
     return await service.get_image_url(product_id)
 
 
-@router.delete("/products/{product_id}/image")
+@router.delete("/products/{product_id}/image", response_model=MessageResponse)
 async def delete_product_image(
     product_id: int,
     service: ProductImageService = Depends(),

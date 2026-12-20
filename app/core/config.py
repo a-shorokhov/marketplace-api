@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     TOKEN_ALGORITHM: Literal["HS256"] = "HS256"
 
     S3_ENDPOINT: str = "https://storage.yandexcloud.net"
+    S3_PUBLIC_ENDPOINT: str | None = None
     S3_ACCESS_KEY: str
     S3_SECRET_KEY: SecretStr
     S3_BUCKET: str

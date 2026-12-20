@@ -8,10 +8,15 @@ from core.exceptions import (
     OrderAccessDeniedException,
     OrderAlreadyCancelledException,
     OrderNotFoundException,
+    OrderStatusChangeForbiddenException,
     ProductNotFoundException,
 )
 from models.enums import OrderStatus
-from repositories.orders import OrderRepository
+from repositories.orders import (
+    InsufficientStockError,
+    OrderProductNotFoundError,
+    OrderRepository,
+)
 from schemas.orders import CreateOrderRequest, UpdateOrderRequest
 
 
@@ -19,6 +24,7 @@ DISCOUNT_THRESHOLD = Decimal("5000.00")
 DISCOUNT_RATE = Decimal("0.10")
 FREE_DELIVERY_THRESHOLD = Decimal("3000.00")
 DELIVERY_FEE = Decimal("500.00")
+NON_MUTABLE_ORDER_STATUSES = {OrderStatus.shipped, OrderStatus.delivered}
 
 
 class OrderService:
@@ -40,37 +46,22 @@ class OrderService:
         if len(product_ids) != len(set(product_ids)):
             raise DuplicateOrderProductException()
 
-        products_map = await self.repository.get_products_for_order(product_ids)
-
-        subtotal = Decimal("0.00")
-        items_data = []
-        for item in raw_order.items:
-            product = products_map.get(item.product_id)
-            if product is None:
-                raise ProductNotFoundException()
-            if product.stock < item.quantity:
-                raise InsufficientStockException(
-                    product_id=product.id,
-                    available=product.stock,
-                    requested=item.quantity,
-                )
-            subtotal += product.price * item.quantity
-            items_data.append(
-                {
-                    "product_id": product.id,
-                    "quantity": item.quantity,
-                    "unit_price": product.price,
-                }
+        items_request = [item.model_dump() for item in raw_order.items]
+        try:
+            return await self.repository.create_order(
+                user_id=user_id,
+                address=raw_order.address,
+                items_request=items_request,
+                calculate_total=self._calculate_total_price,
             )
-
-        total_price = self._calculate_total_price(subtotal)
-        return await self.repository.create_order(
-            user_id=user_id,
-            address=raw_order.address,
-            total_price=total_price,
-            items_data=items_data,
-            products_map=products_map,
-        )
+        except OrderProductNotFoundError:
+            raise ProductNotFoundException()
+        except InsufficientStockError as error:
+            raise InsufficientStockException(
+                product_id=error.product_id,
+                available=error.available,
+                requested=error.requested,
+            )
 
     async def get_orders_by_user(
         self,
@@ -102,6 +93,8 @@ class OrderService:
             raise OrderAccessDeniedException()
         if order["status"] == OrderStatus.cancelled:
             raise OrderAlreadyCancelledException()
+        if order["status"] in NON_MUTABLE_ORDER_STATUSES:
+            raise OrderStatusChangeForbiddenException()
 
         clear_dict = upd_data.model_dump(exclude_unset=True)
         restore_stock = clear_dict.get("status") == OrderStatus.cancelled
@@ -116,6 +109,8 @@ class OrderService:
             raise OrderNotFoundException()
         if order["user_id"] != user_id:
             raise OrderAccessDeniedException()
+        if order["status"] in NON_MUTABLE_ORDER_STATUSES:
+            raise OrderStatusChangeForbiddenException()
 
         restore_stock = order["status"] != OrderStatus.cancelled
         await self.repository.delete_order(order_id, restore_stock=restore_stock)

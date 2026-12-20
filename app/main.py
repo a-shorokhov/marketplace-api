@@ -1,11 +1,8 @@
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
-from fastapi.exceptions import RequestValidationError
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 from api.v1 import orders_router, products_router, reviews_router, users_router
 from core.config import settings
@@ -30,7 +27,8 @@ async def lifespan(app: FastAPI):
         await engine.dispose()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(title="Marketplace API", version="1.0.0", lifespan=lifespan)
+register_request_logging_middleware(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -38,19 +36,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
     allow_credentials=False,
 )
-register_request_logging_middleware(app)
 register_exception_handlers(app)
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    errors = exc.errors()
-    for error in errors:
-        location = error.get("loc", ())
-        if "password" in location or tuple(location) == ("body",):
-            error.pop("input", None)
-    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
-
 
 app.include_router(users_router)
 app.include_router(products_router)

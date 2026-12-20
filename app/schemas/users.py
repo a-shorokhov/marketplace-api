@@ -7,6 +7,9 @@ def validate_password(value: str) -> str:
     if len(value) < 8:
         raise ValueError("Пароль должен содержать минимум 8 символов")
 
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Пароль не должен превышать 72 байта")
+
     if not any(char.isdigit() for char in value):
         raise ValueError("Пароль должен содержать цифры")
 

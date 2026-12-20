@@ -2,11 +2,15 @@ from decimal import Decimal
 
 from fastapi import Depends
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from models.products import Product
+
+
+class ProductInUseError(Exception):
+    pass
 
 
 class ProductRepository:
@@ -28,6 +32,13 @@ class ProductRepository:
     async def _commit(self):
         try:
             await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            orig = getattr(exc.orig, "__cause__", exc.orig)
+            sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+            if sqlstate == "23503":
+                raise ProductInUseError from None
+            raise
         except SQLAlchemyError:
             await self.db.rollback()
             raise

@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
 from core.depends import get_current_user
+from schemas.common import MessageResponse
 from schemas.reviews import (
     CreateReviewRequest,
     ReviewResponse,
@@ -60,7 +61,7 @@ async def update_review(
     return await service.edit_review(review_id, current_user["id"], upd_data)
 
 
-@router.delete("/reviews/{review_id}")
+@router.delete("/reviews/{review_id}", response_model=MessageResponse)
 async def delete_review(
     review_id: int,
     service: ReviewService = Depends(),

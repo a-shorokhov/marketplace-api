@@ -64,12 +64,13 @@ def get_file_storage():
         secret_key=settings.S3_SECRET_KEY.get_secret_value(),
         region_name=settings.S3_REGION,
         url=settings.S3_ENDPOINT,
+        public_url=settings.S3_PUBLIC_ENDPOINT,
     )
 
     try:
         yield storage
     finally:
-        storage.client.close()
+        storage.close()
 
 
 async def get_currency_adapter():

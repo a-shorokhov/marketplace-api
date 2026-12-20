@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.security import OAuth2PasswordRequestForm
 
 from core.depends import get_current_user, require_user_owner
+from schemas.common import MessageResponse
 from schemas.users import (
     CreateUserRequest,
     RefreshTokenRequest,
@@ -47,12 +48,14 @@ async def me(current_user: dict = Depends(get_current_user)):
     return current_user
 
 
-@router.get("/users", response_model=dict[int, UserResponse])
+@router.get("/users", response_model=list[UserResponse])
 async def get_users(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     service: UserService = Depends(),
     current_user: dict = Depends(get_current_user),
 ):
-    return await service.get_all_users()
+    return await service.get_all_users(limit=limit, offset=offset)
 
 
 @router.get("/users/{user_id}", response_model=UserResponse)
@@ -74,7 +77,7 @@ async def update_user(
     return await service.edit_user(user_id, upd_data)
 
 
-@router.delete("/users/{user_id}")
+@router.delete("/users/{user_id}", response_model=MessageResponse)
 async def delete_user(
     user_id: int,
     service: UserService = Depends(),

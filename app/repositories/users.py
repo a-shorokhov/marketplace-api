@@ -15,6 +15,10 @@ class EmailAlreadyExistsError(Exception):
     pass
 
 
+class UserHasContentError(Exception):
+    pass
+
+
 class UserRepository:
     def __init__(self, db: AsyncSession = Depends(get_db)):
         self.db = db
@@ -42,6 +46,8 @@ class UserRepository:
                     raise UserAlreadyExistsError from None
                 if constraint == "uq_users_email":
                     raise EmailAlreadyExistsError from None
+            if sqlstate == "23503":
+                raise UserHasContentError from None
             raise
         except SQLAlchemyError:
             await self.db.rollback()
@@ -54,10 +60,11 @@ class UserRepository:
         await self.db.refresh(user)
         return self._to_dict(user)
 
-    async def get_all_users(self):
-        result = await self.db.scalars(select(User).order_by(User.id))
+    async def get_all_users(self, limit: int = 20, offset: int = 0):
+        stmt = select(User).order_by(User.id).limit(limit).offset(offset)
+        result = await self.db.scalars(stmt)
         users = result.all()
-        return {user.id: self._to_dict(user) for user in users}
+        return [self._to_dict(user) for user in users]
 
     async def get_user_by_id(self, user_id: int):
         user = await self.db.get(User, user_id)

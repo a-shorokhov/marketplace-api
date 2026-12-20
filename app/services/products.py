@@ -4,7 +4,6 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, UploadFile
-from sqlalchemy.exc import IntegrityError
 
 from adapters.currency.base import (
     CurrencyRateAdapter,
@@ -24,7 +23,7 @@ from core.exceptions import (
     UnsupportedCurrencyException,
     UnsupportedImageTypeException,
 )
-from repositories.products import ProductRepository
+from repositories.products import ProductInUseError, ProductRepository
 from schemas.products import CreateProductRequest, UpdateProductRequest
 
 
@@ -92,7 +91,7 @@ class ProductService:
 
         try:
             await self.repository.delete_product(product_id)
-        except IntegrityError:
+        except ProductInUseError:
             raise ProductInUseException()
 
         return {
